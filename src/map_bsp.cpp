@@ -24,7 +24,14 @@
 #include <vector>
 #include <iterator>
 
-
+std::strong_ordering BSPParser::Map_Scene::operator <=>(const BSPParser::Map_Scene& other) const
+{
+    return this->Name<=>other.Name;
+};
+bool BSPParser::Map_Scene::operator==(const BSPParser::Map_Scene& other) const
+{
+    return this->Name==other.Name;
+}
 int BSPParser::ExtractNames(std::string GameDirectory)
 {
     //std::ifstream maplistTxt(GameDirectory+"/maplist.txt");
@@ -32,6 +39,11 @@ int BSPParser::ExtractNames(std::string GameDirectory)
     std::vector<std::string> maplist;
     std::filesystem::path mapPath(GameDirectory+"/maps/");
 
+    if (!std::filesystem::exists(mapPath))
+    {
+        SPDLOG_INFO("No maps detected. Skipping.");
+        return 0;
+    }
     for (auto path:std::filesystem::directory_iterator{mapPath}) {
         std::string mapPath = path.path().filename().generic_string();
         if (mapPath.substr(mapPath.size()-4)==".bsp") {
@@ -78,9 +90,8 @@ int BSPParser::ExtractNames(std::string GameDirectory)
                 }
 
             }
-            //Scenes.insert(Scenes.end(),scenes.begin(),scenes.end());
-            Scenes.emplace(*iter,scenes);
-            SPDLOG_INFO("Found {0} scene filenames in {1}!", scenes.size(), *iter);
+            Scenes.insert(scenes.begin(),scenes.end());
+            SPDLOG_INFO("Found {0} scene filenames in {1}.", scenes.size(), *iter);
             //map.unload_map();
             
     //};

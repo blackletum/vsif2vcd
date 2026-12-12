@@ -10,10 +10,6 @@
 //in C++11 Boost::threads is now in std
 #include <filesystem>
 #include <boost/tokenizer.hpp>
-#include <boost/crc.hpp>
-
-#include <boost/iostreams/filter/lzma.hpp>
-#include <boost/iostreams/filtering_stream.hpp>
 #include <boost/algorithm/string.hpp>
 
 
@@ -30,6 +26,8 @@
 
 
 #include <map>
+
+#include <set>
 
 #include "helper.hpp"
 

@@ -15,7 +15,7 @@ namespace Helper {
 	}
 
     //extern VSIF::ValveScenesImageFile* vsif;
-    extern VSIF::CStringPool* VsifStringPool;
+    extern std::shared_ptr<VSIF::CStringPool> VsifStringPool;
 
 
 

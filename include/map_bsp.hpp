@@ -7,14 +7,14 @@ constexpr auto Map_MaxName = 32;
 constexpr auto Map_MaxKey = 64;
 constexpr auto Map_MaxValue = 1024;
 	 struct Map_Scene {
-		unsigned int CRC;
+                unsigned int CRC=-1;
         std::string Name;
 
 
 
-		Map_Scene() {
+        Map_Scene() {
 
-		}
+        };
         Map_Scene(const char* name) {
 
             //strncpy(this->Name, name, Map_MaxName + 1);
@@ -23,8 +23,11 @@ constexpr auto Map_MaxValue = 1024;
             boost::algorithm::to_lower(this->Name);
             recalculateCRC(normalizeString());
 
-		}
+        };
+        Map_Scene(std::string name) : Map_Scene(name.c_str()) {} ;
 
+        std::strong_ordering operator <=>(const BSPParser::Map_Scene& other) const;
+        bool operator ==(const BSPParser::Map_Scene& other) const;
 
 		
 
@@ -42,12 +45,9 @@ constexpr auto Map_MaxValue = 1024;
 
 		}
     } ;
-    extern std::map<std::string,std::vector<Map_Scene>> Scenes;
+    extern std::set<Map_Scene> Scenes;
 
 
-    static std::vector<BSPParser::Map_Scene> getScenesPerMap(std::string map) {
-        return Scenes.find(map)->second;
-    }
 
 
 

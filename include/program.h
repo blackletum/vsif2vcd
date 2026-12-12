@@ -14,9 +14,9 @@ namespace Program {
 	extern CGameInfo gi;
     //extern VSIF::ValveScenesImageFile vsif;
 
-	void appendHardCodedEntries();
-	// TODO move to own class
-	void dumpSceneNamesFromItemsGame(std::string tmpDir);
+    void loadSceneListFromDatabase();
+        void appendHardCodedEntries();
+        void dumpSceneNamesFromItemsGame(std::string tmpDir);
 };
 
 

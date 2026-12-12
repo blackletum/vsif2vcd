@@ -1,9 +1,10 @@
-#pragma once 
+#pragma once
 #include <pch.hpp>
+#include <memory>
 
 
 namespace VSIF {
-	class CStringPool {
+        class CStringPool : public std::enable_shared_from_this<CStringPool>{
 	private:
 		std::vector<std::string> pool;
 
@@ -11,6 +12,13 @@ namespace VSIF {
 		std::string getStringByID(unsigned short ID);
 		unsigned short findOrAddString(std::string stringToPool);
 		void prepareToMultiInsert(int howMuch);
+
+                std::shared_ptr<CStringPool> getSharedPtr() {
+                    return shared_from_this();
+                }
+                std::weak_ptr<CStringPool> getWeakPtr() {
+                    return weak_from_this();
+                }
 
 	};
 	inline std::string CStringPool::getStringByID(unsigned short ID)

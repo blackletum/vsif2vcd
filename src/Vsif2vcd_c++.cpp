@@ -5,9 +5,12 @@
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/stdout_sinks.h>
     #include "program.h"
-
+#include "helper.hpp"
     #include "VSIF.hpp"
 #include "BVCD.hpp"
+
+
+#include <kvpp/kvpp.h>
     #include "response_system.h"
 
     #include "hardcoded_entries.h"
@@ -26,8 +29,8 @@
     int main(int argc, char* argv[]){
         //TODO: PROFILE!
         int ExitCode;
-        puts("VSIF2VCD version 2.1 (1 Feb 2023)");
-        puts("By http://steamcommunity.com/id/SiPlus and github.com/slaweknowy");
+        puts("VSIF2VCD version 3.0 (?????)");
+        puts("By http://steamcommunity.com/id/SiPlus and github.com/MrSoup678");
         string gameDir;
         if (argc < 2)
         {
@@ -52,9 +55,9 @@
 
 
     CGameInfo Program::gi;
-    std::map<std::string,std::vector<BSPParser::Map_Scene>> BSPParser::Scenes;
+    std::set<BSPParser::Map_Scene> BSPParser::Scenes;
     //VSIF::ValveScenesImageFile* Helper::vsif;
-    VSIF::CStringPool* Helper::VsifStringPool;
+    std::shared_ptr<VSIF::CStringPool> Helper::VsifStringPool;
 
 
 
@@ -78,10 +81,9 @@
           SPDLOG_CRITICAL("Unable to resolve path {0}: {1}",gameDir,ex.what());
           return 1;
         }
-        
 
-        //TODO: Response rules parsing.
-        //Also static names of scenes added by source code itself
+        //TODO: TF2 item schema
+        //TODO: VCD filelist from public sdks
         try{
         gi = CGameInfo(gameDir);
 
@@ -143,11 +145,11 @@
             VSIF::VSIF_Entry entry = vsif.entries[i];
             std::string strDump = vsif.vcds[i].dumpText();
             // now find the path this crc is refering to.
-            auto strEntryIter = std::find_if(sceneSoup.begin(),sceneSoup.end(),[&entry](const BSPParser::Map_Scene& element){
+            auto strEntryIter = std::find_if(BSPParser::Scenes.begin(),BSPParser::Scenes.end(),[&entry](const BSPParser::Map_Scene& element){
                 return entry.CRC==element.CRC;
             });
             std::string targetPathStr = tmpDir;
-            if (strEntryIter!=sceneSoup.end()) {
+            if (strEntryIter!=BSPParser::Scenes.end()) {
                 SPDLOG_INFO("CRC ({1:#08X}) hit! Path is {0}",strEntryIter->Name,entry.CRC);
                 std::string targetFile = strEntryIter->Name;
                 targetPathStr = tmpDir+targetFile;
@@ -179,7 +181,7 @@
 
         SPDLOG_INFO("Done decompiling!");
 
-        Helper::VsifStringPool = nullptr;
+       // Helper::VsifStringPool = nullptr;
        // Helper::vsif = nullptr;
 
         return 0;
@@ -195,6 +197,6 @@
             hardcodedScenes.emplace_back((char*)iter->c_str());
         }
         SPDLOG_INFO("Appended {0} hardcoded entries.", hardcodedEntries.size());
-        BSPParser::Scenes.emplace("hardcoded",hardcodedScenes);
+        BSPParser::Scenes.insert(hardcodedScenes.begin(),hardcodedScenes.end());
     }
 
