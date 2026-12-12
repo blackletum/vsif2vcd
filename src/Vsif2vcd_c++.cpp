@@ -232,3 +232,92 @@
         };
 
 
+        void Program::dumpSceneNamesFromItemsGame(std::string tmpDir)
+            {
+                std::ifstream itemsDB(tmpDir+"/scripts/items/items_game.txt");
+                itemsDB.seekg(0, std::ios::end);
+                size_t size = itemsDB.tellg();
+                std::shared_ptr<std::string>  buffer = std::make_shared<std::string>(size,' ');
+                itemsDB.seekg(0);
+                itemsDB.read(&(*buffer)[0], size);
+                std::unique_ptr<kvpp::KV1<std::string_view>> itemsGame = std::make_unique<kvpp::KV1<std::string_view>>(*buffer);
+                //Check if we have taunt prefab. if not this is not TF2's items.
+                if (!(*itemsGame)["items_game"]["prefabs"]["taunt"])
+                {
+                    SPDLOG_INFO("Item definition probably does not list vcds.");
+                    return;
+                }
+                auto itemList=(*itemsGame)["items_game"]["items"];
+
+                for (auto itemIter = itemList.begin();itemIter!=itemList.end();itemIter++)
+                {
+                    if (!(*itemIter)["taunt"])
+                        continue;
+                    auto tauntData = (*itemIter)["taunt"];
+                    std::vector<std::string> vcds;
+                    auto doFetchVCDs=[&vcds](kvpp::KV1ElementReadable<std::string_view> tauntData){
+                        //depth at most 2
+                        for(auto classTaunts:tauntData)
+                        {
+                            if( classTaunts.getChildCount()!=0)
+                                {
+                                    for (auto classTaunt:classTaunts)
+                                        vcds.emplace_back(classTaunt.getValue<std::string_view>());
+                                }
+                                else {
+                                    vcds.emplace_back(classTaunts.getValue<std::string_view>());
+                                };
+                        };
+                    };
+
+                    auto doFetchInputVCDs=[&vcds,doFetchVCDs](kvpp::KV1ElementReadable<std::string_view> tauntData){
+
+
+                        for (auto inputButtons:tauntData) //at most 4, for attack1, attack2, forward and backward
+                        {
+                            for (auto inputKey:inputButtons){ // press and release
+                                doFetchVCDs(inputKey);
+                            }
+                        }
+                        /*
+                        for(auto classTaunts:tauntData)
+                        {
+                            if( classTaunts.getChildCount()!=0)
+                            {
+                                for (auto classTaunt:classTaunts)
+                                    vcds.emplace_back(classTaunt.getValue<std::string_view>());
+                            }
+                            else {
+                                vcds.emplace_back(classTaunts.getValue<std::string_view>());
+                            };
+                        };
+                        */
+                    };
+
+                    if(auto tauntVCDs = tauntData["custom_taunt_scene_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_partner_taunt_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_partner_taunt_initiator_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_partner_taunt_receiver_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_taunt_prop_scene_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_taunt_prop_outro_scene_per_class"];tauntVCDs)
+                        doFetchVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_taunt_input_remap"];tauntVCDs)
+                        doFetchInputVCDs(tauntVCDs);
+                    if(auto tauntVCDs = tauntData["custom_taunt_prop_input_remap"];tauntVCDs)
+                        doFetchInputVCDs(tauntVCDs);
+
+                    for (auto vcd:vcds)
+                        {
+
+                            auto result = BSPParser::Scenes.emplace(vcd);
+                        }
+
+                }
+
+            };
+

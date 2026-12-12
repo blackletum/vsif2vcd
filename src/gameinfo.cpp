@@ -87,6 +87,7 @@ LONG GetStringRegKey(HKEY hKey, const std::wstring& strValueName, std::wstring& 
 }
 #endif
 
+//https://stackoverflow.com/questions/12008059/find-if-and-stdpair-but-just-one-element/12008126#12008126 with modifications
 template <typename K,typename V>
 struct CompareFirst
 {
@@ -97,7 +98,7 @@ struct CompareFirst
 private:
 	K val_;
 };
-
+//https://stackoverflow.com/questions/60358244/implementing-a-concept-for-pair-with-c20-concepts
 template<class P>
 concept Pair = requires(P p) {
     typename P::first_type;
@@ -108,6 +109,8 @@ concept Pair = requires(P p) {
         requires std::same_as<decltype(p.second), typename P::second_type>;
 };
 
+
+//https://stackoverflow.com/questions/12200486/how-to-remove-duplicates-from-unsorted-stdvector-while-keeping-the-original-or/12200741#12200741
 template <Pair T>
 struct NotDuplicate {
 
@@ -318,7 +321,8 @@ FileSystem::CGameInfo::CGameInfo(std::string modDir)
                       if(this->baseDir != std::filesystem::path(modDir).parent_path().generic_string()) {
                           //sanity check failed. bail.
 
-                          throw std::logic_error("DLC not in the same directory as the base game!");
+                          SPDLOG_CRITICAL("DLC not in the same directory as the base game!");
+                          throw new std::runtime_error("DLC not in the same directory as the base game!");
                         }
                           ;
                       //strip it. We're adding this later. The check is here, beacuse we need to reload gameinfo.
@@ -365,6 +369,8 @@ bool FileSystem::CGameInfo::prepareTmpDirectory(std::string& tmpDir)
         std::vector<std::shared_ptr<IFile>> filesChunk;
 
         files.reserve(65536);
+
+        if(this->hasSingleplayer) {
         filesChunk = filesAndTargets[element].second->Find("maps/*.bsp");
         //HACK: filter out workshop entries.
         //if(!filesChunk.empty())
@@ -389,6 +395,7 @@ bool FileSystem::CGameInfo::prepareTmpDirectory(std::string& tmpDir)
                              }),filesChunk.end());
 
         files.insert(files.end(),filesChunk.begin(),filesChunk.end());
+            }
         filesChunk = filesAndTargets[element].second->Find("scenes/scenes.image");
 
         //filesChunk.clear();
@@ -401,6 +408,9 @@ bool FileSystem::CGameInfo::prepareTmpDirectory(std::string& tmpDir)
 
         //filesChunk.clear();
         filesChunk = filesAndTargets[element].second->Find("scripts/talker/*");
+        files.insert(files.end(),filesChunk.begin(),filesChunk.end());
+
+        filesChunk = filesAndTargets[element].second->Find("scripts/items/*");
         files.insert(files.end(),filesChunk.begin(),filesChunk.end());
 
         //filesChunk.clear();
