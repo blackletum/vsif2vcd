@@ -78,7 +78,7 @@ static void DoList(std::vector<std::string>& files, std::weak_ptr<vpkpp::Entry> 
 */
 void CVPKMountPath::ListFiles(std::vector<std::string>& files)
 {
-    packageHandler->runForAllEntries([files](const std::string& path, const vpkpp::Entry& entry) -> void
+    packageHandler->runForAllEntries([&files](const std::string& path, const vpkpp::Entry& entry) -> void
                                      {
                                         const_cast<std::vector<std::string>&>(files).emplace_back(path);
                                      },false);
