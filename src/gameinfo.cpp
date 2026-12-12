@@ -86,7 +86,6 @@ LONG GetStringRegKey(HKEY hKey, const std::wstring& strValueName, std::wstring& 
 	return nError;
 }
 #endif
-
 //https://stackoverflow.com/questions/12008059/find-if-and-stdpair-but-just-one-element/12008126#12008126 with modifications
 template <typename K,typename V>
 struct CompareFirst
@@ -276,8 +275,35 @@ void FileSystem::CGameInfo::resolveLoadDir(std::pair<PathID, std::string>& entry
   if ((entry.second.find(BASEGAME_DIR_TMPL) != std::string::npos)) {
 replace(entry.second, BASEGAME_DIR_TMPL, baseDir+"/");
   }else if ((entry.second.find(MODDIR_TMPL) != std::string::npos)) {
-replace(entry.second, MODDIR_TMPL, modDir+"/");
-  }
+      replace(entry.second, MODDIR_TMPL, modDir+"/");
+  }else if ((entry.second.find(EXTERNAL_APP_MOUNT_TMPL) != std::string::npos)) {
+      for (auto finalizedToken:listOfAppIDTokens){
+          if (entry.second.find(finalizedToken.first) != std::string::npos)
+            {
+                replace(entry.second, finalizedToken.first, getPathFromAppID(finalizedToken.second)+"/");
+                return;
+            };
+      }
+      //construct a token for future lines.
+      //std::string finalToken = EXTERNAL_APP_MOUNT_TMPL;
+      int appID =0;
+      std::string line = entry.second;
+      std::string number;
+      for (auto c = line.begin()+sizeof(EXTERNAL_APP_MOUNT_TMPL);c!=line.end();c++)
+      {
+          if(*c=='|')
+              break;
+          number+=*c;
+      }
+      if(std::sscanf(number.c_str(),"%d",&appID) ==0)
+          throw std::runtime_error("Gameinfo malformed. Cannot read appID from path keyword.");
+      std::string finalToken = EXTERNAL_APP_MOUNT_TMPL+number+"|";
+      listOfAppIDTokens.emplace(finalToken,appID);
+
+      replace(entry.second, finalToken, getPathFromAppID(appID)+"/");
+      }
+      //replace(entry.second, MODDIR_TMPL, modDir+"/");
+
   else if (std::filesystem::path(entry.second).is_relative()){ //we do not want to add base dir twice.
 //assume we're loading from |all_source_engine_paths|
 //TODO: Linux's version of portal2 has bogus detection of custom sourcemods. This is diffrent than behavior in windows and must be reported to Valve.
@@ -466,8 +492,7 @@ void FileSystem::CGameInfo::initializeFileSystem()
 
 void FileSystem::CGameInfo::resolveBaseDir()
 {
-	std::string steamDir;
-	std::vector<std::string> steamLibDirs;
+        std::string steamDir;
 #ifdef _WIN32
 	HKEY hKey;
 #if defined(_M_AMD64) || defined(_x86_64_)
@@ -516,7 +541,7 @@ void FileSystem::CGameInfo::resolveBaseDir()
     sort( steamLibDirs.begin(), steamLibDirs.end() );
     steamLibDirs.erase( unique( steamLibDirs.begin(), steamLibDirs.end() ), steamLibDirs.end() );
     steamLibDirs.shrink_to_fit();
-	this->baseDir = getPathFromAppID(this->appID,steamLibDirs);
+    this->baseDir = getPathFromAppID(this->appID);
 	SPDLOG_INFO("Found basedir at {0}", this->baseDir);
 
 }
@@ -552,7 +577,7 @@ FileSystem::PathID FileSystem::CGameInfo::resolvePathIDs(std::string input) {
 
 }
 
-std::string FileSystem::CGameInfo::getPathFromAppID(int appID, std::vector<std::string> steamLibDirs)
+std::string FileSystem::CGameInfo::getPathFromAppID(int appID)
 {
 	//The game cannot be installed in more than one location.
 	for (auto iterator = steamLibDirs.begin(); iterator != steamLibDirs.end(); ++iterator) {

@@ -87,7 +87,10 @@ namespace FileSystem {
 		void loadPAKs(PathID pathId, std::string atPath);
 	void getSteamAppID();
 		PathID resolvePathIDs(std::string input);
-		std::string getPathFromAppID(int appID, std::vector<std::string> steamLibDirs);
+                std::string getPathFromAppID(int appID);
+                std::map<std::string,int> listOfAppIDTokens; // |app_%d| cache
+
+                std::vector<std::string> steamLibDirs;
 	};
 }
 
