@@ -96,9 +96,10 @@
           return 3;
         }
 
+        //BSPParser::Scenes.reserve(65536); //any more than that and we may run into CRC collisions.
         std::string tmpDir;
         gi.prepareTmpDirectory(tmpDir);
-        VSIF::ValveScenesImageFile vsif; //= VSIF::ValveScenesImageFile(tmpDir + "/scenes/scenes.image");
+        std::variant<VSIF::ValveScenesImageFile,VSIF::ValveScenesImageFile_v3> vsif; //= VSIF::ValveScenesImageFile(tmpDir + "/scenes/scenes.image");
         bool error;
         if(!VSIF::ValveScenesImageFile::Open(tmpDir + "/scenes/scenes.image",vsif,error)){
           //We're likely not needed...
@@ -110,41 +111,62 @@
               }
           return 0;
         }
-        //Helper::vsif = &vsif;
-        Helper::VsifStringPool = &vsif.stringPool;
+        {
+
+            //Helper::vsif = &vsif;
+            std::weak_ptr<VSIF::CStringPool> stringPool = std::visit([] (auto&& vsif){return vsif.stringPool->getWeakPtr();},vsif);
+            //Helper::VsifStringPool = &vsif.stringPool;
+
+            Helper::VsifStringPool = stringPool.lock();
+        }
         //} catch (std::filesystem::filesystem_error &fserror) {
 
         //}
         loadSceneListFromDatabase();
 
-        vsif.fillWithVCDS();
+        std::visit([] (auto&& vsif){vsif.fillWithVCDS();},vsif);
+
+
 
         SPDLOG_INFO("Now extracting scene names from maps.");
     //BSPParser and RRParser should be easy to run at the same time
         BSPParser::ExtractNames(tmpDir);
     //#if 0
         SPDLOG_INFO("Now extracting scene names from response system.");
+        /*
+         * TF2: why there are dupes?
+         * crc 0X0000EB69 is dupe of scenes/Player/Scout/low/399.vcd wtf
+         * there is 4000 dead scenes wtf.
+         */
         RRParser::initRules(tmpDir);
         RRParser::dumpSceneNames();
 
         //TODO: Wait for the threads
-
+        dumpSceneNamesFromItemsGame(tmpDir);
     //#endif
         appendHardCodedEntries();
+#ifndef NDEBUG
+        {
+        std::ofstream outputFile("./dump_vcd.txt");
+        for (auto scene: BSPParser::Scenes)
+    {
 
-
-        std::vector<BSPParser::Map_Scene> sceneSoup;
-
-        for (auto& pair:BSPParser::Scenes) {
-
-            std::copy(pair.second.begin(),pair.second.end(),std::inserter(sceneSoup,sceneSoup.end()));
-        }
+        outputFile << scene.Name <<std::endl;
+    }
+    outputFile.flush();
+    outputFile.close();
+    }
+#endif
 
         SPDLOG_INFO("Now decompiling...");
+        int numOfVcds = std::visit([] (auto&& vsif){return vsif.vcds.size();},vsif);
 
-        for (int i=0;i< vsif.vcds.size();i++) {
-            VSIF::VSIF_Entry entry = vsif.entries[i];
-            std::string strDump = vsif.vcds[i].dumpText();
+
+        for (int i=0;i< numOfVcds;i++) {
+            //VSIF::VSIF_Entry entry = vsif.entries[i];
+            //std::string strDump = vsif.vcds[i].dumpText();
+            VSIF::VSIF_Entry entry = std::visit([i] (auto&& vsif){return vsif.entries[i];},vsif);
+            std::string strDump = std::visit([i] (auto&& vsif){return vsif.vcds[i].dumpText();},vsif);
             // now find the path this crc is refering to.
             auto strEntryIter = std::find_if(BSPParser::Scenes.begin(),BSPParser::Scenes.end(),[&entry](const BSPParser::Map_Scene& element){
                 return entry.CRC==element.CRC;

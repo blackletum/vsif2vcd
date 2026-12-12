@@ -41,7 +41,29 @@ void VSIF::ValveScenesImageFile::fillWithVCDS()
         uint32_t startPos = entry.Offset-dataPos;
 
         std::vector<std::byte> bvcd(std::next(sceneBuffer.begin(),startPos),
-                           std::next(sceneBuffer.begin(),startPos+entry.Size));
+                                    std::next(sceneBuffer.begin(),startPos+entry.Size));
+
+
+        BVCD::VCD vcdMem = BVCD::getSceneFromBuffer(bvcd);
+        SPDLOG_INFO("Got VCD with CRC {0:#010X} from filebuffer size {1} B.", entry.CRC,entry.Size);
+        //BVCD::VCD* vcdMemPtr = &vcdMem;
+        vcds.push_back(vcdMem);
+
+    }
+}
+
+void VSIF::ValveScenesImageFile_v3::fillWithVCDS()
+{
+
+    vcds.reserve(header.ScenesCount);
+    for (unsigned int i=0;i<header.ScenesCount;i++){
+        VSIF::VSIF_Entry entry = entries[i];
+        //[first,last) - we need [first,last] so effectively [first,last+sizeof(char))
+        //TODO - can std::next return end iterator?
+        uint32_t startPos = entry.Offset-dataPos;
+
+        std::vector<std::byte> bvcd(std::next(sceneBuffer.begin(),startPos),
+                                    std::next(sceneBuffer.begin(),startPos+entry.Size));
 
 
         BVCD::VCD vcdMem = BVCD::getSceneFromBuffer(bvcd);
@@ -60,7 +82,7 @@ static bool is_empty(std::ifstream& pFile)
 }
 
 
-bool VSIF::ValveScenesImageFile::Open(std::string filePath,ValveScenesImageFile& out,bool& error)
+bool VSIF::ValveScenesImageFile::Open(std::string filePath,std::variant<VSIF::ValveScenesImageFile,VSIF::ValveScenesImageFile_v3>& out,bool& error)
 {
     error = false;
     using Buffer = std::vector<char>;
@@ -73,7 +95,7 @@ bool VSIF::ValveScenesImageFile::Open(std::string filePath,ValveScenesImageFile&
         return false;
     }
 fileStream.seekg(0, std::ios_base::end);
-    out.size = fileStream.tellg();
+    auto size = fileStream.tellg();
 
     fileStream.seekg(0, std::ios_base::beg);
 
@@ -85,17 +107,34 @@ fileStream.seekg(0, std::ios_base::end);
     */
     SPDLOG_INFO("Loading file header of {0}", filePath);
 
-    bitsery::quickDeserialization<InputAdapter, VSIF_Header>(InputAdapter{ fileBuf.begin(),fileBuf.end() }, out.header);
+    VSIF_Header header;
 
-    if(out.header.Version!=2){
-        error=true;
-        SPDLOG_ERROR("This utility supports version 2 of VSIF file, got version {0}",out.header.Version);
-        return false;
-      }
-
+    bitsery::quickDeserialization<InputAdapter, VSIF_Header>(InputAdapter{ fileBuf.begin(),fileBuf.end() }, header);
 
     fileStream.seekg(0, std::ios_base::beg);
-    bitsery::quickDeserialization<InputAdapter, ValveScenesImageFile>(InputAdapter{ fileBuf.begin(),fileBuf.end() }, out);
-    SPDLOG_INFO("File header loaded. Found {0} scenes.", out.entries.size());
+    if(header.Version<2){
+        error=true;
+        SPDLOG_ERROR("This utility supports versions 2 and 3 of VSIF file, got version {0}",header.Version);
+        return false;
+    } else if (header.Version ==2)
+    {
+        ValveScenesImageFile vsif;
+        vsif.size = size;
+        bitsery::quickDeserialization<InputAdapter, ValveScenesImageFile>(InputAdapter{ fileBuf.begin(),fileBuf.end() }, vsif);
+        out = vsif;
+    }else if (header.Version ==3)
+    {
+        ValveScenesImageFile_v3 vsif;
+
+        vsif.size = size;
+        bitsery::quickDeserialization<InputAdapter, ValveScenesImageFile_v3>(InputAdapter{ fileBuf.begin(),fileBuf.end() }, vsif);
+        out = vsif;
+    }
+
+    int numOfEntries = std::visit([] (auto&& vsif){return vsif.entries.size();},out);
+
+
+
+    SPDLOG_INFO("File header loaded. Found {0} scenes.",numOfEntries);
     return true;
 }
