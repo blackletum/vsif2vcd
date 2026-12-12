@@ -3,6 +3,9 @@
 #include <string>
 
 std::vector<std::string> hardcodedEntries = {
+
+/*
+    //Supplied by text file.
 	//HL2
 	"scenes/Expressions/BarneyAlert.vcd",
 "scenes/Expressions/BarneyCombat.vcd",
@@ -32,6 +35,7 @@ std::vector<std::string> hardcodedEntries = {
 "scenes/npc/hunter/hunter_pain.vcd",
 "scenes/npc/hunter/hunter_roar.vcd",
 "scenes/npc/hunter/hunter_scan.vcd",
+*/
 
 //Portal
 "scenes/general/generic_security_camera_destroyed-1.vcd",
@@ -82,4 +86,5 @@ std::vector<std::string> hardcodedEntries = {
 "scenes/player/spy/low/taunt03_v1.vcd",
 "scenes/player/spy/low/taunt03_v2.vcd",
 "scenes/heavy_test.vcd",
+"scenes/players/items/taunts/yeti_taunt.vcd", //override for Yeti Smash what.
 };

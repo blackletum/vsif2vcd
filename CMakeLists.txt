@@ -73,6 +73,7 @@ set(PRIVATE_INCLUDES
     "include/helper.hpp"
     "include/VSIFStringPool.hpp"
 
+
     include/filesystem/ifile.h
     include/filesystem/imountpath.h
     )
@@ -142,9 +143,14 @@ target_include_directories(Vsif2vcd PUBLIC
     "${PROJECT_BINARY_DIR}/include/"
     ${Bitsery_INCLUDE_DIR})
 
-
+add_custom_command(TARGET Vsif2vcd POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_newer "${PROJECT_SOURCE_DIR}/scene_filelist.txt" $<TARGET_FILE_DIR:Vsif2vcd>
+  COMMAND_EXPAND_LISTS
+  )
   
 install(TARGETS Vsif2vcd RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX} COMPONENT Vsif2VCD)
+
+install(FILES "${PROJECT_SOURCE_DIR}/scene_filelist.txt" RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX} COMPONENT Vsif2VCD)
 #install(TARGETS hllib RUNTIME COMPONENT Vsif2vcd DESTINATION ${CMAKE_INSTALL_PREFIX})
 #Outside of Windows TARGET_RUNTIME_DLL expands to empty strings which will screw up the install script.
 if(WIN32)

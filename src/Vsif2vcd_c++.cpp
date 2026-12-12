@@ -115,6 +115,7 @@
         //} catch (std::filesystem::filesystem_error &fserror) {
 
         //}
+        loadSceneListFromDatabase();
 
         vsif.fillWithVCDS();
 
@@ -199,4 +200,13 @@
         SPDLOG_INFO("Appended {0} hardcoded entries.", hardcodedEntries.size());
         BSPParser::Scenes.insert(hardcodedScenes.begin(),hardcodedScenes.end());
     }
+
+    void Program::loadSceneListFromDatabase()
+        {
+            std::ifstream fileDB("./scene_filelist.txt");
+            for (std::string line;safeGetline(fileDB,line);) {
+                BSPParser::Scenes.emplace(line.c_str());
+            }
+        };
+
 
