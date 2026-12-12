@@ -80,6 +80,7 @@ set(SOURCES
     "src/Vsif2vcd_c++.cpp"
     "src/BVCD.cpp"
     "src/map_bsp.cpp"
+    src/helper.cpp
     "src/gameinfo.cpp"   "src/response_system.cpp"
       "src/VSIF.cpp"
       src/filesystem_internal/cvpkmountpath.h src/filesystem_internal/cvpkinfile.h src/filesystem_internal/cvpkinfile.cpp src/filesystem_internal/cvpkmountpath.cpp

@@ -4,12 +4,14 @@
 #include "map_bsp.hpp"
 #include <filesystem>
 #include <vector>
-
+#include <regex>
 
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/stdout_sinks.h>
 #include <iterator>
 
+
+static std::regex lineRegex(R"([\w\#\{\}\/\\>\<\=\!\.[\]]+|""[\w\s\#\{\}\/\\>\<\=\!\.[\]]*"")");
 
 std::vector<std::string> RRParser::entryPointsToParse = {"scripts/talker/response_rules.txt"} ;//path hardcoded. Why vector? we might have multiple files to parse;
 std::vector<RRParser::CResponseRulesScript> RRParser::responseSystems;
@@ -66,7 +68,7 @@ void RRParser::dumpSceneNames()
     }
     scenes.shrink_to_fit();
     SPDLOG_INFO("Found {0} scene file names from Response System!", scenes.size());
-    BSPParser::Scenes.emplace("responseSystem",scenes);
+    BSPParser::Scenes.insert(scenes.begin(),scenes.end());
 
 }
 
@@ -75,24 +77,29 @@ void RRParser::dumpSceneNames()
 
 void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstream &file)
 {
-    using namespace boost; //for tokenizer
+    //using namespace boost; //for tokenizer
     for (std::string line;safeGetline(file,line);) {
         //nuke the comments
         line = line.substr(0,line.find("//"));
-        char_separator<char> sep(" \t");
+        //char_separator<char> sep(" \t");
+        auto tokens_begin = std::sregex_iterator(line.begin(),line.end(),lineRegex);
+        auto tokens_end = std::sregex_iterator();
+        //tokenizer<char_separator<char>> tokens(line,sep);
+        auto tok_it= tokens_begin;
 
-        tokenizer<char_separator<char>> tokens(line,sep);
-        auto tok_it= tokens.begin();
 
-        if(tok_it!=tokens.end()) {
-            if (tok_it.current_token().compare("#include")==0) {
+        std::vector<std::string> test;
+        std::for_each(tokens_begin,tokens_end,[&test](auto smatch){test.emplace_back(smatch.str());});
+
+        if(tok_it!=tokens_end) {
+            if (tok_it->str().compare("#include")==0) {
                 //next token is the included file...
-                std::string includedFile = (++tok_it).current_token();
+                std::string includedFile = (++tok_it)->str();
                 stripQuotes(includedFile);
                 includedFile = gamedir+"scripts/"+includedFile;
                 if (std::find(includedFiles.begin(),includedFiles.end(),includedFile)==includedFiles.end()) {
 
-                    std::ifstream includedStream(includedFile);
+                    std::ifstream includedStream(Helper::casepath_str(includedFile));
                     parseScript(gamedir,includedStream);
                     includedFiles.push_back(includedFile);
                     includedStream.close();
@@ -100,9 +107,9 @@ void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstre
                 //that's the line!
 
             }
-            if (boost::iequals(tok_it.current_token(), "enumeration")) {
+            if (boost::iequals(tok_it->str(), "enumeration")) {
                 //next token is enum's name.
-                std::string enumName = (++tok_it).current_token();
+                std::string enumName = (++tok_it)->str();
                 stripQuotes(enumName);
                 CScriptEnumeration addedEnum(enumName);
                 addedEnum.parseEnum(file);
@@ -111,20 +118,23 @@ void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstre
                 continue; //we're long past tokenized line (getline state is saved to the stream).
             }
 
-            if(boost::iequals(tok_it.current_token(), "response")) {
+            if(boost::iequals(tok_it->str(), "response")) {
                 // quite a lot of parsing in a single line...
                 //back up line tokens just in case
-                std::vector<std::string> responseTokens(tokens.begin(),tokens.end());
+                //std::vector<std::string> responseTokens(tokens.begin(),tokens.end());
+                std::vector<std::string> responseTokens;
+                std::for_each(tokens_begin,tokens_end,[&responseTokens](auto smatch){responseTokens.emplace_back(smatch.str());});
+
 
                 // anyways next token is the groupname
-                std::string responseGName = (++tok_it).current_token();
+                std::string responseGName = (++tok_it)->str();
                 stripQuotes(responseGName);
                 bool isOneLiner = false;
                 CScriptResponseGroup rGroup(responseGName);
 
                 //one member group is a oneliner, so check if we have pending tokens
 
-                if (std::next(tok_it) != tokens.end()) {
+                if (std::next(tok_it) != tokens_end) {
                     isOneLiner = true;
                 }
                 if (isOneLiner) {
@@ -146,10 +156,11 @@ void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstre
                 responseGroups.push_back(rGroup);
             }
 
-            if(boost::iequals(tok_it.current_token(), "criterion")) {
+            if(boost::iequals(tok_it->str(), "criterion")) {
                 //that's a one liner too.
                 //make vector of tokens then.
-                std::vector<std::string> criterionTokens(tokens.begin(),tokens.end());
+                std::vector<std::string> criterionTokens;
+                std::for_each(tokens_begin,tokens_end,[&criterionTokens](auto smatch){criterionTokens.emplace_back(smatch.str());});
                 // next token is the name;
                 std::string name = criterionTokens[1];
                 stripQuotes(name);
@@ -160,8 +171,8 @@ void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstre
                 continue;
             }
 
-            if(boost::iequals(tok_it.current_token(), "rule")) {
-                std::string ruleName = (++tok_it).current_token();
+            if(boost::iequals(tok_it->str(), "rule")) {
+                std::string ruleName = (++tok_it)->str();
                 CScriptRule rule(ruleName);
                 rule.parseRule(file);
                 rules.push_back(rule);
@@ -177,18 +188,20 @@ void RRParser::CResponseRulesScript::parseScript(std::string gamedir,std::ifstre
 
 void RRParser::CScriptEnumeration::parseEnum(std::ifstream &file)
 {
-    using namespace boost; //tokenizer again :)
+    //using namespace boost; //tokenizer again :)
 
     for (std::string line; safeGetline(file,line);) {
         line = line.substr(0,line.find("//"));
-        char_separator<char> sep(" \t");
+        //char_separator<char> sep(" \t");
 
-        tokenizer<char_separator<char>> tokens(line,sep);
+        //tokenizer<char_separator<char>> tokens(line,sep);
         // we should expect 2 tokens at most
+        auto tokens_begin = std::sregex_iterator(line.begin(),line.end(),lineRegex);
+        auto tokens_end = std::sregex_iterator();
+        //tokenizer<char_separator<char>> tokens(line,sep);
 
-
-        std::vector<std::string> tokenList(tokens.begin(),tokens.end()); //we should have list of tokens here
-
+        std::vector<std::string> tokenList; //we should have list of tokens here
+        std::for_each(tokens_begin,tokens_end,[&tokenList](auto smatch){tokenList.emplace_back(smatch.str());});
         if(tokenList[0]=="{")
             continue; //start of the enum
         if(tokenList[0]=="}")
@@ -212,18 +225,21 @@ void RRParser::CScriptResponseGroup::parseResponseGroup(std::ifstream &file)
     using namespace boost;
     auto oldPointer = file.tellg();
 
-
     bool foundBlock=false;
     for(std::string line; safeGetline(file,line);) {
         line = line.substr(0,line.find("//"));
-        char_separator<char> sep(" \t");
+        //char_separator<char> sep(" \t");
 
         noRepeats = false; // this piece of code is here since default value of noRepeats is true.
 
-        tokenizer<char_separator<char>> tokens(line,sep);
-        // we should expect 2 tokens at most
-        std::vector<std::string> tokenList(tokens.begin(),tokens.end()); //we should have list of tokens here
+        auto tokens_begin = std::sregex_iterator(line.begin(),line.end(),lineRegex);
+        auto tokens_end = std::sregex_iterator();
 
+        //tokenizer<char_separator<char>> tokens(line,sep);
+        // we should expect 2 tokens at most
+        std::vector<std::string> tokenList; //we should have list of tokens here
+
+        std::for_each(tokens_begin,tokens_end,[&tokenList](auto smatch){tokenList.emplace_back(smatch.str());});
 
 
         if (tokenList.size()>0) {
@@ -295,6 +311,14 @@ void RRParser::CScriptResponse::parseFlags(std::vector<std::string> &flags)
             std::string rangeEnd = range.substr(range.find(',')+1);
             this->delayStart = std::stof(rangeBegin);this->delayEnd = std::stof(rangeEnd);
 
+        } else if (token->compare("predelay")==0) {
+            ++token;// next token is the range.
+            std::string range = *token;
+            stripQuotes(range);
+            std::string rangeBegin = range.substr(0,range.find(','));
+            std::string rangeEnd = range.substr(range.find(',')+1);
+            this->preDelayStart = std::stof(rangeBegin);this->preDelayEnd = std::stof(rangeEnd);
+
         } else if (token->compare("speakonce")==0) {
 
             this->speakOnce = true;
@@ -314,6 +338,14 @@ void RRParser::CScriptResponse::parseFlags(std::vector<std::string> &flags)
             std::string rangeEnd = range.substr(range.find(',')+1);
             this->respeakDelayStart = std::stof(rangeBegin);this->respeakDelayEnd = std::stof(rangeEnd);
 
+        } else if (token->compare("weapondelay")==0) {
+            ++token;// next token is the range.
+            std::string range = *token;
+            stripQuotes(range);
+            std::string rangeBegin = range.substr(0,range.find(','));
+            std::string rangeEnd = range.substr(range.find(',')+1);
+            this->weaponDelayStart = std::stof(rangeBegin);this->weaponDelayEnd = std::stof(rangeEnd);
+
         } else if (token->compare("soundlevel")==0) {
             ++token;
             std::string soundlvl = *token;
@@ -323,7 +355,10 @@ void RRParser::CScriptResponse::parseFlags(std::vector<std::string> &flags)
         // first check if element is forcibly shoved to head or tail. Those flags ignore weight.
         else if (token->compare("displayfirst")==0) {
             this->displayFirst = true;
-       } else if (token->compare("displaylast")==0) {
+        }
+        else if (token->compare("stop_on_nonidle")==0) {
+            this->stopOnNonIdle = true;
+        } else if (token->compare("displaylast")==0) {
             this->displayLast = true;
        }
         // weight
@@ -343,31 +378,38 @@ void RRParser::CScriptResponse::parseType(std::vector<std::string> &types)
     stripQuotes(type);stripQuotes(argument);
     this->typeParam=argument;
 
-    if (type=="speak") {
+    if (boost::iequals(type, "scene")) {
         this->type = EResponseType::SPEAK;
-    }if (type=="sentence") {
+    }if (boost::iequals(type, "sentence")) {
         this->type = EResponseType::SENTENCE;
-    }if (type=="scene") {
+    }if (boost::iequals(type, "scene")) {
         this->type = EResponseType::SCENE;
-    }if (type=="response") {
+    }if (boost::iequals(type, "response")) {
         this->type = EResponseType::RESPONSE;
-    }if (type=="print") {
+    }if (boost::iequals(type, "print")) {
         this->type = EResponseType::PRINT;
     }
 }
 
 void RRParser::CScriptRule::parseRule(std::ifstream &file)
 {
-    using namespace boost; //tokenizer again :)
+    //using namespace boost; //tokenizer again :)
 
     for (std::string line; safeGetline(file,line);) {
         line = line.substr(0,line.find("//"));
-        char_separator<char> sep(" \t");
+        //char_separator<char> sep(" \t");
 
-        tokenizer<char_separator<char>> tokens(line,sep);
+        //tokenizer<char_separator<char>> tokens(line,sep);
+        auto tokens_begin = std::sregex_iterator(line.begin(),line.end(),lineRegex);
+        auto tokens_end = std::sregex_iterator();
 
+               //tokenizer<char_separator<char>> tokens(line,sep);
+               // we should expect 2 tokens at most
+        std::vector<std::string> tokenList; //we should have list of tokens here
 
-        std::vector<std::string> tokenList(tokens.begin(),tokens.end()); //we should have list of tokens here
+        std::for_each(tokens_begin,tokens_end,[&tokenList](auto smatch){tokenList.emplace_back(smatch.str());});
+
+        //std::vector<std::string> tokenList(tokens.begin(),tokens.end()); //we should have list of tokens here
 
         if (tokenList.size()>0) {
             if(tokenList[0]=="{")
@@ -377,14 +419,14 @@ void RRParser::CScriptRule::parseRule(std::ifstream &file)
 
             //We're in rule definiton now
 
-            if(tokenList[0]=="criteria") {
+            if(boost::iequals(tokenList[0], "criteria")) {
                 for (auto token=tokenList.begin()+1;token!=tokenList.end();++token) {
                     std::string name = *(token);
                     stripQuotes(name);
                     referencedCriteria.push_back(name);
                 }
 
-            } else if(tokenList[0]=="response") {
+            } else if(boost::iequals(tokenList[0], "response")) {
                 for (auto token=tokenList.begin()+1;token!=tokenList.end();++token) {
                     std::string name = *(token);
                     stripQuotes(name);

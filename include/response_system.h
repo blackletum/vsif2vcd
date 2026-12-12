@@ -36,6 +36,11 @@ public:
     float delayEnd = 0;
     float respeakDelayStart = 0;
     float respeakDelayEnd = 0;
+    float preDelayStart = 0;
+    float preDelayEnd = 0;
+
+    float weaponDelayStart = 0;
+    float weaponDelayEnd = 0;
     EResponseType type;
     std::string typeParam;
     bool speakOnce = false;
@@ -46,6 +51,7 @@ public:
     float weight = 1;
     bool displayFirst = false;
     bool displayLast = false;
+    bool stopOnNonIdle = false;
     void parseFlags(std::vector<std::string>& flags);
     void parseType(std::vector<std::string>& types);
     CScriptResponse() = default;
